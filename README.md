@@ -11,6 +11,8 @@
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini%20AI-8E75B2?logo=googlegemini&logoColor=white)
 
+**[🌐 Jonli demo](https://kommunal-hisoblagich.vercel.app)**
+
 <img src="docs/mobile.jpg" alt="Telefondagi ko'rinish" width="300">
 
 </div>
@@ -74,6 +76,10 @@ python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 .\.venv\Scripts\uvicorn app.main:app --reload
 ```
+
+### Deploy
+
+Loyiha Vercel'da ishlaydi: `index.py` FastAPI ilovasini serverless funksiya sifatida ochadi, frontend o'sha ilovadan beriladi. Demo SQLite'ni vaqtinchalik xotirada ishlatadi, shuning uchun ma'lumotlar vaqti-vaqti bilan tozalanadi; doimiy saqlash uchun `DATABASE_URL` ga PostgreSQL manzilini bering.
 
 ## 🔌 API
 

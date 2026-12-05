@@ -1,0 +1,8 @@
+.venv
+backend/.venv
+backend/tests
+backend/.env
+**/*.db
+**/__pycache__
+docs
+.idea
