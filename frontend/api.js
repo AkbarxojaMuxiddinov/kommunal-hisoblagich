@@ -53,8 +53,10 @@ const api = {
     form.append("photo", file);
     return api.request("/readings/scan", { method: "POST", form });
   },
-  deleteReading:(id) => api.request(`/readings/${id}`, { method: "DELETE" }),
+  editReading: (id, type, value, date) => api.request(`/readings/${id}`, { method: "PUT", json: { type, value, date } }),
+  deleteReading: (id) => api.request(`/readings/${id}`, { method: "DELETE" }),
   monthly: (type, months = 12) => api.request(`/stats/monthly?type=${type}&months=${months}`),
+  forecast: (type) => api.request(`/stats/forecast?type=${type}`),
 };
 
 const FIELD_NAMES = { username: "Login", password: "Parol", value: "Ko'rsatkich", price: "Narx", date: "Sana" };

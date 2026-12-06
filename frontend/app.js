@@ -3,7 +3,7 @@ const FRACTION_DIGITS = { gas: 2, electricity: 1 };
 const INTEGER_DIGITS = 6;
 const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"];
 
-const state = { type: "gas", mode: "login", readings: [], stats: [], tariffs: [] };
+const state = { type: "gas", mode: "login", readings: [], stats: [], tariffs: [], forecast: null, editing: null };
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -96,14 +96,17 @@ function renderChart() {
     return;
   }
 
-  const width = 640;
-  const height = 260;
+  const compact = chart.clientWidth < 480;
+  const width = compact ? 380 : 640;
+  const height = compact ? 230 : 260;
   const top = 30;
   const bottom = stats.some((s) => s.cost !== null) ? 50 : 30;
   const plotHeight = height - top - bottom;
   const slot = width / Math.max(stats.length, 6);
   const barWidth = Math.min(56, slot * 0.62);
   const highest = Math.max(...stats.map((s) => s.consumption), 1);
+  const average = stats.reduce((sum, s) => sum + s.consumption, 0) / stats.length;
+  const averageY = top + plotHeight - (average / highest) * plotHeight;
 
   const bars = stats.map((s, index) => {
     const barHeight = Math.max(2, (s.consumption / highest) * plotHeight);
@@ -127,7 +130,9 @@ function renderChart() {
     <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Oylar bo'yicha sarf, ${unit}">
       <line class="base" x1="0" x2="${width}" y1="${top + plotHeight}" y2="${top + plotHeight}"></line>
       ${bars.join("")}
-    </svg>`;
+      ${stats.length > 1 ? `<line class="average" x1="0" x2="${width}" y1="${averageY}" y2="${averageY}"></line>` : ""}
+    </svg>
+    ${stats.length > 1 ? `<p class="chart-legend"><span class="dash" aria-hidden="true"></span>O'rtacha: ${formatNumber(Math.round(average))} ${unit} oyiga</p>` : ""}`;
 }
 
 function renderRows() {
@@ -144,17 +149,51 @@ function renderRows() {
       const used = r.consumption === null
         ? '<span class="used none">birinchi</span>'
         : `<span class="used">+${formatNumber(r.consumption)} ${unit}</span>`;
+      const editing = state.editing === r.id ? ' class="editing"' : "";
       return `
-        <li>
+        <li${editing}>
           <time datetime="${r.date}">${formatDate(r.date)}</time>
           <span class="value">${formatNumber(r.value)}</span>
           ${used}
-          <button type="button" data-delete="${r.id}" aria-label="${formatDate(r.date)} dagi ko'rsatkichni o'chirish">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
-          </button>
+          <span class="actions">
+            <button type="button" class="edit" data-edit="${r.id}" aria-label="${formatDate(r.date)} dagi ko'rsatkichni tahrirlash">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>
+            </button>
+            <button type="button" class="delete" data-delete="${r.id}" aria-label="${formatDate(r.date)} dagi ko'rsatkichni o'chirish">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            </button>
+          </span>
         </li>`;
     })
     .join("");
+}
+
+function renderForecast() {
+  const box = $("#forecast");
+  const forecast = state.forecast;
+  const unit = UNITS[state.type];
+
+  if (!forecast || forecast.next_consumption === null) {
+    box.hidden = true;
+    return;
+  }
+
+  const cost = forecast.next_cost === null ? "" : `<span class="forecast-cost">≈ ${formatMoney(forecast.next_cost)}</span>`;
+  let note = "";
+  if (forecast.warning) {
+    note = `<p class="forecast-note warning">Oxirgi oy odatdagidan <b>${forecast.change_percent}%</b> ko'p sarflandi. Jihozlar va quvurlarni tekshirib ko'ring.</p>`;
+  } else if (forecast.change_percent !== null && forecast.change_percent <= -10) {
+    note = `<p class="forecast-note good">Oxirgi oy odatdagidan <b>${Math.abs(forecast.change_percent)}%</b> kam sarflandi.</p>`;
+  }
+
+  box.innerHTML = `
+    <div class="forecast-main">
+      <span class="forecast-label">Keyingi oy taxminan</span>
+      <span class="forecast-value">${formatNumber(Math.round(forecast.next_consumption))} ${unit}</span>
+      ${cost}
+    </div>
+    ${note}`;
+  box.hidden = false;
 }
 
 function renderTariff() {
@@ -169,17 +208,19 @@ function renderAll() {
   $$(".types button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.type === state.type)));
   renderCurrent();
   renderTariff();
+  renderForecast();
   renderChart();
   renderRows();
 }
 
 async function loadData() {
-  const [readings, stats, tariffs] = await Promise.all([
+  const [readings, stats, tariffs, forecast] = await Promise.all([
     api.readings(state.type),
     api.monthly(state.type),
     api.tariffs(),
+    api.forecast(state.type),
   ]);
-  Object.assign(state, { readings, stats, tariffs });
+  Object.assign(state, { readings, stats, tariffs, forecast });
   renderAll();
 }
 
@@ -252,6 +293,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
 $$(".types button").forEach((button) =>
   button.addEventListener("click", () => {
     if (state.type === button.dataset.type) return;
+    stopEdit();
     state.type = button.dataset.type;
     run(loadData);
   }),
@@ -269,12 +311,18 @@ $("#reading-form").addEventListener("submit", async (event) => {
 
   submit.disabled = true;
   try {
-    await api.addReading(state.type, value, date);
-    form.value.value = "";
-    form.date.value = today();
+    if (state.editing) {
+      await api.editReading(state.editing, state.type, value, date);
+      stopEdit();
+      toast("O'zgartirildi");
+    } else {
+      await api.addReading(state.type, value, date);
+      form.value.value = "";
+      form.date.value = today();
+      toast("Saqlandi");
+    }
     showError(form, "");
     await loadData();
-    toast("Saqlandi");
   } catch (error) {
     if (error.status === 401) return run(() => Promise.reject(error));
     showError(form, error.message);
@@ -319,17 +367,62 @@ $("#tariff-form").addEventListener("submit", (event) => {
   });
 });
 
+function startEdit(id) {
+  const reading = state.readings.find((r) => r.id === id);
+  if (!reading) return;
+  const form = $("#reading-form");
+  state.editing = id;
+  form.value.value = reading.value;
+  form.date.value = reading.date;
+  $("#edit-text").textContent = `${formatDate(reading.date)} dagi ko'rsatkich tahrirlanmoqda`;
+  $("#edit-note").hidden = false;
+  $("#value-label").textContent = "Ko'rsatkich";
+  $('[type="submit"]', form).textContent = "O'zgarishni saqlash";
+  showError(form, "");
+  renderRows();
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  form.value.focus({ preventScroll: true });
+}
+
+function stopEdit() {
+  const form = $("#reading-form");
+  state.editing = null;
+  form.value.value = "";
+  form.date.value = today();
+  $("#edit-note").hidden = true;
+  $("#value-label").textContent = "Yangi ko'rsatkich";
+  $('[type="submit"]', form).textContent = "Saqlash";
+  showError(form, "");
+  renderRows();
+}
+
+$("#edit-cancel").addEventListener("click", stopEdit);
+
 $("#rows").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-delete]");
-  if (!button || !confirm("Shu ko'rsatkich o'chirilsinmi?")) return;
+  const editButton = event.target.closest("[data-edit]");
+  if (editButton) return startEdit(Number(editButton.dataset.edit));
+
+  const deleteButton = event.target.closest("[data-delete]");
+  if (!deleteButton || !confirm("Shu ko'rsatkich o'chirilsinmi?")) return;
   run(async () => {
-    await api.deleteReading(button.dataset.delete);
+    const id = Number(deleteButton.dataset.delete);
+    await api.deleteReading(id);
+    if (state.editing === id) stopEdit();
     await loadData();
     toast("O'chirildi");
   });
 });
 
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!$("#app").hidden) renderChart();
+  }, 150);
+});
+
 $("#logout").addEventListener("click", () => {
+  stopEdit();
   api.token = null;
   showAuth();
 });

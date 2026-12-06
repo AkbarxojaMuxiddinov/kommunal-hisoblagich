@@ -25,7 +25,10 @@ Har oy hisoblagichdagi sonni kiritasiz — ilova oldingi ko'rsatkichdan qancha s
 
 - **Ko'rsatkichlar:** gaz (m³) va svet (kVt·soat) uchun alohida yozuvlar, sarf har safar oldingi ko'rsatkichdan hisoblanadi.
 - **Tekshiruvlar:** ko'rsatkich oldingisidan kichik yoki keyingisidan katta bo'la olmaydi, bir kunga ikki marta yozib bo'lmaydi, kelajak sana qabul qilinmaydi.
-- **Oylik statistika:** so'nggi 1–60 oy bo'yicha sarf va tarif asosida to'lov summasi.
+- **Oylik statistika:** so'nggi 1–60 oy bo'yicha sarf, o'rtacha chiziq va tarif asosida to'lov summasi.
+- **Prognoz:** so'nggi 3 oyga qarab keyingi oy sarfi va to'lovi taxmin qilinadi.
+- **Ortiqcha sarf ogohlantirishi:** oxirgi oy oldingi oylar o'rtachasidan 30% va undan ko'p bo'lsa, ogohlantirish chiqadi.
+- **Tahrirlash:** xato kiritilgan ko'rsatkichni o'chirmasdan tuzatish, barcha tekshiruvlar qayta ishlaydi.
 - **Tariflar:** har bir foydalanuvchi o'z narxini kiritadi va o'zgartiradi.
 - **AI bilan o'qish:** hisoblagich surati Gemini'ga yuboriladi, o'qilgan son formaga tushadi va foydalanuvchi tasdiqlagach saqlanadi.
 - **Xavfsizlik:** JWT autentifikatsiya, bcrypt parollar, har kim faqat o'z ma'lumotini ko'radi.
@@ -94,9 +97,11 @@ Himoyalangan endpointlar `Authorization: Bearer <token>` talab qiladi.
 | `PUT /api/tariffs/{type}` | Tarifni kiritish yoki yangilash |
 | `GET /api/readings?type=` | Ko'rsatkichlar va har biridagi sarf |
 | `POST /api/readings` | Yangi ko'rsatkich |
+| `PUT /api/readings/{id}` | Ko'rsatkichni tahrirlash |
 | `DELETE /api/readings/{id}` | Ko'rsatkichni o'chirish |
 | `POST /api/readings/scan` | Hisoblagich suratidan sonni o'qish |
 | `GET /api/stats/monthly?type=&months=` | Oylik sarf va to'lov |
+| `GET /api/stats/forecast?type=` | Keyingi oy prognozi va ortiqcha sarf ogohlantirishi |
 
 ## ✅ Testlar
 
@@ -105,7 +110,7 @@ cd backend
 .\.venv\Scripts\python -m pytest
 ```
 
-38 ta test: autentifikatsiya, ko'rsatkich qoidalari, boshqa foydalanuvchi ma'lumotiga kirish taqiqi, oylik hisob va AI endpointi (AI o'rniga soxta javob ishlatiladi, internet kerak emas).
+45 ta test: autentifikatsiya, ko'rsatkich qoidalari, boshqa foydalanuvchi ma'lumotiga kirish taqiqi, oylik hisob va AI endpointi (AI o'rniga soxta javob ishlatiladi, internet kerak emas).
 
 ## Asosiy jadvallar
 
