@@ -50,3 +50,42 @@ def test_type_is_required_and_months_is_bounded(client, auth_headers):
 
 def test_stats_require_token(client):
     assert client.get("/api/stats/monthly?type=gas").status_code == 401
+
+
+def forecast(client, headers, meter_type="gas"):
+    return client.get(f"/api/stats/forecast?type={meter_type}", headers=headers).json()
+
+
+def test_forecast_is_empty_without_data(client, auth_headers):
+    add(client, auth_headers, 100, "2026-09-01")
+
+    assert forecast(client, auth_headers) == {
+        "next_consumption": None,
+        "next_cost": None,
+        "change_percent": None,
+        "warning": False,
+    }
+
+
+def test_forecast_uses_last_three_months(client, auth_headers):
+    client.put("/api/tariffs/gas", json={"price": 1000}, headers=auth_headers)
+    for day, value in [("06-01", 0), ("07-01", 100), ("08-01", 200), ("09-01", 300), ("10-01", 430)]:
+        add(client, auth_headers, value, f"2026-{day}")
+
+    result = forecast(client, auth_headers)
+
+    assert result["next_consumption"] == 110
+    assert result["next_cost"] == 110000
+    assert result["change_percent"] == 30
+    assert result["warning"] is True
+
+
+def test_normal_month_has_no_warning(client, auth_headers):
+    for day, value in [("07-01", 0), ("08-01", 100), ("09-01", 200), ("10-01", 310)]:
+        add(client, auth_headers, value, f"2026-{day}")
+
+    result = forecast(client, auth_headers)
+
+    assert result["change_percent"] == 10
+    assert result["warning"] is False
+    assert result["next_cost"] is None

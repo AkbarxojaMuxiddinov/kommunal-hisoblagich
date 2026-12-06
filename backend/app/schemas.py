@@ -54,6 +54,17 @@ class ReadingOut(BaseModel):
         return None if number is None else float(number)
 
 
+class Forecast(BaseModel):
+    next_consumption: Decimal | None = None
+    next_cost: Decimal | None = None
+    change_percent: int | None = None
+    warning: bool = False
+
+    @field_serializer("next_consumption", "next_cost")
+    def as_number(self, number: Decimal | None) -> float | None:
+        return None if number is None else float(number)
+
+
 class MonthStat(BaseModel):
     month: str
     consumption: Decimal

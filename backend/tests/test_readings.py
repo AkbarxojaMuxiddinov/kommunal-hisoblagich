@@ -110,3 +110,44 @@ def test_other_users_data_is_hidden(client, auth_headers):
     assert client.get("/api/readings", headers=stranger).json() == []
     assert client.delete(f"/api/readings/{reading_id}", headers=stranger).status_code == 404
     assert add(client, stranger, 5, "2026-10-01").status_code == 201
+
+
+def edit(client, headers, reading_id, value, day, meter_type="gas"):
+    payload = {"type": meter_type, "value": value, "date": day}
+    return client.put(f"/api/readings/{reading_id}", json=payload, headers=headers)
+
+
+def test_edit_reading_recalculates_consumption(client, auth_headers):
+    add(client, auth_headers, 100, "2026-10-01")
+    second = add(client, auth_headers, 150, "2026-11-01").json()
+
+    response = edit(client, auth_headers, second["id"], 170, "2026-11-02")
+
+    assert response.status_code == 200
+    assert response.json()["value"] == 170
+    assert response.json()["date"] == "2026-11-02"
+    assert response.json()["consumption"] == 70
+
+
+def test_edit_keeps_own_date(client, auth_headers):
+    reading = add(client, auth_headers, 100, "2026-10-01").json()
+
+    assert edit(client, auth_headers, reading["id"], 105, "2026-10-01").status_code == 200
+
+
+def test_edit_checks_neighbours(client, auth_headers):
+    add(client, auth_headers, 100, "2026-09-01")
+    middle = add(client, auth_headers, 150, "2026-10-01").json()
+    add(client, auth_headers, 200, "2026-11-01")
+
+    assert edit(client, auth_headers, middle["id"], 90, "2026-10-01").status_code == 400
+    assert edit(client, auth_headers, middle["id"], 210, "2026-10-01").status_code == 400
+    assert edit(client, auth_headers, middle["id"], 150, "2026-11-01").status_code == 409
+
+
+def test_cannot_edit_someone_elses_reading(client, auth_headers):
+    reading = add(client, auth_headers, 100, "2026-10-01").json()
+
+    response = edit(client, other_user_headers(client), reading["id"], 120, "2026-10-01")
+
+    assert response.status_code == 404
